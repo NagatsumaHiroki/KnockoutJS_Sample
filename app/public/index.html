@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TODO アプリ</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 40px 16px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            text-align: center;
+            margin-bottom: 32px;
+            letter-spacing: -0.5px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+
+        .add-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .add-form input[type="text"] {
+            flex: 1;
+            padding: 10px 14px;
+            font-size: 1rem;
+            border: 1.5px solid #d1d5db;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .add-form input[type="text"]:focus {
+            border-color: #6366f1;
+        }
+
+        .add-form button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            background: #6366f1;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .add-form button:hover:not(:disabled) {
+            background: #4f46e5;
+        }
+
+        .add-form button:disabled {
+            background: #a5b4fc;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            margin-top: 10px;
+            padding: 10px 14px;
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            border-radius: 8px;
+            color: #dc2626;
+            font-size: 0.875rem;
+        }
+
+        .filters {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .filter-btn {
+            padding: 6px 14px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: 1.5px solid #d1d5db;
+            border-radius: 6px;
+            background: #fff;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .filter-btn.active {
+            background: #6366f1;
+            border-color: #6366f1;
+            color: #fff;
+        }
+
+        .filter-btn:hover:not(.active) {
+            border-color: #6366f1;
+            color: #6366f1;
+        }
+
+        .stats {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 16px;
+        }
+
+        .todo-list {
+            list-style: none;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #f3f4f6;
+            transition: opacity 0.2s;
+        }
+
+        .todo-item:last-child {
+            border-bottom: none;
+        }
+
+        .todo-item.completed .todo-title {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+
+        .todo-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #6366f1;
+            flex-shrink: 0;
+        }
+
+        .todo-title {
+            flex: 1;
+            font-size: 1rem;
+            color: #1f2937;
+            word-break: break-word;
+        }
+
+        .delete-btn {
+            padding: 4px 10px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #ef4444;
+            background: #fff;
+            border: 1.5px solid #fca5a5;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+
+        .delete-btn:hover {
+            background: #fef2f2;
+            border-color: #ef4444;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #9ca3af;
+            padding: 32px 0;
+            font-size: 0.95rem;
+        }
+
+        .loading-overlay {
+            text-align: center;
+            color: #6b7280;
+            padding: 24px 0;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border: 3px solid #e5e7eb;
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-bottom: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>TODO アプリ</h1>
+
+        <!-- 追加フォーム -->
+        <div class="card">
+            <div class="add-form">
+                <input
+                    type="text"
+                    placeholder="新しい TODO を入力..."
+                    data-bind="value: newTodoTitle, valueUpdate: 'input', event: { keydown: onKeyDown }"
+                    maxlength="255"
+                />
+                <button
+                    data-bind="click: addTodo, disable: isAdding() || !newTodoTitle().trim()"
+                >
+                    追加
+                </button>
+            </div>
+            <!-- ko if: addError() -->
+            <div class="error-message" data-bind="text: addError"></div>
+            <!-- /ko -->
+        </div>
+
+        <!-- フィルター & リスト -->
+        <div class="card">
+            <!-- ko if: isLoading() -->
+            <div class="loading-overlay">
+                <div class="spinner"></div>
+                <div>読み込み中...</div>
+            </div>
+            <!-- /ko -->
+
+            <!-- ko ifnot: isLoading() -->
+            <div class="filters">
+                <button class="filter-btn" data-bind="click: function(){ setFilter('all') }, css: { active: currentFilter() === 'all' }">すべて</button>
+                <button class="filter-btn" data-bind="click: function(){ setFilter('active') }, css: { active: currentFilter() === 'active' }">未完了</button>
+                <button class="filter-btn" data-bind="click: function(){ setFilter('completed') }, css: { active: currentFilter() === 'completed' }">完了済み</button>
+            </div>
+
+            <p class="stats" data-bind="text: statsText"></p>
+
+            <!-- ko if: filteredTodos().length === 0 -->
+            <div class="empty-state">
+                <!-- ko if: todos().length === 0 -->
+                TODO がありません。新しい TODO を追加してください。
+                <!-- /ko -->
+                <!-- ko if: todos().length > 0 -->
+                このフィルターに該当する TODO はありません。
+                <!-- /ko -->
+            </div>
+            <!-- /ko -->
+
+            <ul class="todo-list" data-bind="foreach: filteredTodos">
+                <li class="todo-item" data-bind="css: { completed: completed }">
+                    <input
+                        type="checkbox"
+                        class="todo-checkbox"
+                        data-bind="checked: completed, click: $root.toggleTodo.bind($root, $data), clickBubble: false"
+                    />
+                    <span class="todo-title" data-bind="text: title"></span>
+                    <button class="delete-btn" data-bind="click: $root.deleteTodo.bind($root, $data)">削除</button>
+                </li>
+            </ul>
+            <!-- /ko -->
+        </div>
+    </div>
+
+    <script src="/knockout.min.js"></script>
+    <script>
+        const API_BASE = '/api';
+
+        function TodoViewModel() {
+            const self = this;
+
+            self.todos = ko.observableArray([]);
+            self.newTodoTitle = ko.observable('');
+            self.isLoading = ko.observable(false);
+            self.isAdding = ko.observable(false);
+            self.addError = ko.observable('');
+            self.currentFilter = ko.observable('all');
+
+            self.filteredTodos = ko.computed(function () {
+                const filter = self.currentFilter();
+                const todos = self.todos();
+                if (filter === 'active') {
+                    return todos.filter(function (t) { return !t.completed; });
+                }
+                if (filter === 'completed') {
+                    return todos.filter(function (t) { return t.completed; });
+                }
+                return todos;
+            });
+
+            self.statsText = ko.computed(function () {
+                const total = self.todos().length;
+                const completed = self.todos().filter(function (t) { return t.completed; }).length;
+                const active = total - completed;
+                return '全 ' + total + ' 件 / 未完了 ' + active + ' 件 / 完了済み ' + completed + ' 件';
+            });
+
+            function apiRequest(method, path, body) {
+                const options = {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                };
+                if (body !== undefined) {
+                    options.body = JSON.stringify(body);
+                }
+                return fetch(API_BASE + path, options).then(function (res) {
+                    if (res.status === 204) {
+                        return { success: true, data: null, error: null };
+                    }
+                    return res.json().then(function (json) {
+                        if (!json.success) {
+                            const err = new Error(json.error ? json.error.message : 'エラーが発生しました');
+                            err.code = json.error ? json.error.code : 'UNKNOWN_ERROR';
+                            throw err;
+                        }
+                        return json;
+                    });
+                });
+            }
+
+            self.loadTodos = function () {
+                self.isLoading(true);
+                return apiRequest('GET', '/todos')
+                    .then(function (json) {
+                        self.todos(json.data);
+                    })
+                    .catch(function (err) {
+                        console.error('TODO の読み込みに失敗しました:', err);
+                    })
+                    .finally(function () {
+                        self.isLoading(false);
+                    });
+            };
+
+            self.addTodo = function () {
+                const title = self.newTodoTitle().trim();
+                if (!title || self.isAdding()) return;
+
+                self.addError('');
+                self.isAdding(true);
+
+                apiRequest('POST', '/todos', { title: title })
+                    .then(function (json) {
+                        self.todos.unshift(json.data);
+                        self.newTodoTitle('');
+                    })
+                    .catch(function (err) {
+                        self.addError(err.message || 'TODO の追加に失敗しました');
+                    })
+                    .finally(function () {
+                        self.isAdding(false);
+                    });
+            };
+
+            self.toggleTodo = function (todo) {
+                apiRequest('PATCH', '/todos/' + todo.id + '/toggle')
+                    .then(function (json) {
+                        const idx = self.todos.indexOf(todo);
+                        if (idx !== -1) {
+                            self.todos.splice(idx, 1, json.data);
+                        }
+                    })
+                    .catch(function (err) {
+                        console.error('TODO の更新に失敗しました:', err);
+                        alert(err.message || 'TODO の更新に失敗しました');
+                    });
+                return true;
+            };
+
+            self.deleteTodo = function (todo) {
+                if (!confirm('「' + todo.title + '」を削除しますか？')) return;
+
+                apiRequest('DELETE', '/todos/' + todo.id)
+                    .then(function () {
+                        self.todos.remove(todo);
+                    })
+                    .catch(function (err) {
+                        console.error('TODO の削除に失敗しました:', err);
+                        alert(err.message || 'TODO の削除に失敗しました');
+                    });
+            };
+
+            self.setFilter = function (filter) {
+                self.currentFilter(filter);
+            };
+
+            self.onKeyDown = function (data, event) {
+                if (event.key === 'Enter') {
+                    self.addTodo();
+                }
+                return true;
+            };
+
+            self.loadTodos();
+        }
+
+        ko.applyBindings(new TodoViewModel());
+    </script>
+</body>
+</html>
